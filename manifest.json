@@ -81,6 +81,15 @@
           ".brep"
         ]
       }
+    },
+    {
+      "action": "./",
+      "name": "Zip of part files",
+      "accept": {
+        "application/zip": [
+          ".zip"
+        ]
+      }
     }
   ]
 }
