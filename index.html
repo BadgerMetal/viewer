@@ -1256,7 +1256,7 @@ if (typeof module !== 'undefined') module.exports = DXF;
   let dimK = 1;
   try { dimK = Math.min(3, Math.max(0.5, +localStorage.getItem('fv.dimsize') || 1)); } catch (e) {}
   // which copy a shop PC is running: hover the logo (bump on every deploy)
-  const BUILD = '2026-11-18a';
+  const BUILD = '2026-12-09a';
   $('logo').title = 'Badger File Viewer · build ' + BUILD;
   // the file's own dimensions (the engineer's), shown or not
   let fileDims = true;
@@ -2567,6 +2567,33 @@ if (typeof module !== 'undefined') module.exports = DXF;
       if (st.open && st.open.length) addRemote(st.open, Math.max(0, st.cur)); else browse(bDir);
     })();
   }
+
+  // ---------- opened by another Badger tool (item creator, order / quote review) ----------
+  // index.html#open=[{"url":"...","name":"214865.pdf"},...]&pick=1   url: relative to this page, or a blob: URL from
+  // the same site (files the other page has in memory). The files are fetched with this site's sign-in and queued.
+  if (!PI) (function openFromHash() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    let list;
+    try { list = JSON.parse(h.get('open') || 'null'); } catch (e) { list = null; }
+    if (!Array.isArray(list)) return;
+    list = list.filter(x => x && typeof x.url === 'string' && typeof x.name === 'string' && kindOf(x.name));
+    if (!list.length) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    const pick = Math.min(Math.max(0, parseInt(h.get('pick'), 10) || 0), list.length - 1);
+    const fresh = [];
+    for (const x of list) {
+      const kd = kindOf(x.name);
+      const e = { name: x.name, size: 0, file: null, kind: kd.k, dim: kd.dim, tag: kd.tag, model: null, m3: null, err: null, loading: true, handleP: null,
+        fileP: fetch(new URL(x.url, location.href), { credentials: 'same-origin', cache: 'no-store' }).then(r => {
+          if (!r.ok) throw new Error(r.status === 401 ? 'Signed out: sign in again, then reopen this file' : 'Could not get ' + x.name + ' (' + r.status + ')');
+          return r.blob();
+        }).then(b => new File([b], x.name)) };
+      e.fileP.catch(() => {});
+      files.push(e); fresh.push(e);
+    }
+    select(files.length - fresh.length + pick);
+    loadAll(fresh);
+  })();
 
   // dimension size: ▲ / ▼ step 10%, the slider drags, double-click the % for 100%
   function setDimK(v) {
