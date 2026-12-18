@@ -1294,7 +1294,7 @@ if (typeof module !== 'undefined') module.exports = DXF;
   let dimK = 1;
   try { dimK = Math.min(3, Math.max(0.5, +localStorage.getItem('fv.dimsize') || 1)); } catch (e) {}
   // which copy a shop PC is running: hover the logo (bump on every deploy)
-  const BUILD = '2026-12-18a';
+  const BUILD = '2026-12-18b';
   $('logo').title = 'Badger File Viewer · build ' + BUILD;
   // the file's own dimensions (the engineer's), shown or not
   let fileDims = true;
@@ -2462,10 +2462,17 @@ if (typeof module !== 'undefined') module.exports = DXF;
     }
   }
   const closeRed = () => { $('redDlg').hidden = true; $('redPages').innerHTML = ''; red = null; };
-  // where the copy goes: the PDF's own folder. Asked for first, while the click still counts with Chrome.
+  // where the copy goes: the PDF's own folder (Downloads for a PDF out of a zip). Asked for first, while the click still counts with Chrome.
   // -> { write(blob) -> where it went } or null (cancelled)
   async function redTarget(src, name) {
     const put = async (h, blob) => { const w = await h.createWritable(); await w.write(blob); await w.close(); };
+    const toDownloads = { write: async (blob) => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      return { text: 'Downloads', h: null };
+    } };
+    if (src.file && src.file.zip) return toDownloads;     // out of a zip: there's no folder to put it back in
     const fh = src.handleP ? await src.handleP.catch(() => null) : null;
     try {   // under PARTS: straight into the folder, no Save box
       const path = await partsPath(src), root = await partsRoot();
@@ -2487,12 +2494,7 @@ if (typeof module !== 'undefined') module.exports = DXF;
       }
       if (h) return { write: async (blob) => { await put(h, blob); return { text: h.name, h }; } };
     }
-    return { write: async (blob) => {
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      return { text: 'Downloads', h: null };
-    } };
+    return toDownloads;
   }
   async function runRed() {
     if (!red) return;
